@@ -1,0 +1,5 @@
+.cache/
+target/
+*.log
+.idea/
+.vscode/

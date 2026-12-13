@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["bookingid", "booking"],
+  "properties": {
+    "bookingid": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "booking": {
+      "type": "object",
+      "required": ["roomid", "firstname", "lastname", "depositpaid", "bookingdates"],
+      "properties": {
+        "roomid": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "firstname": {
+          "type": "string",
+          "minLength": 3
+        },
+        "lastname": {
+          "type": "string",
+          "minLength": 3
+        },
+        "depositpaid": {
+          "type": "boolean"
+        },
+        "bookingdates": {
+          "type": "object",
+          "required": ["checkin", "checkout"],
+          "properties": {
+            "checkin": {
+              "type": "string",
+              "format": "date"
+            },
+            "checkout": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        }
+      }
+    }
+  }
+}
