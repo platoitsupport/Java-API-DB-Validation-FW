@@ -15,7 +15,9 @@ pipeline {
     stages {
         stage('Start local Restful Booker API') {
             steps {
-                powershell '.\\scripts\\start-rbp-booking.ps1'
+                timeout(time: 15, unit: 'MINUTES') {
+                    bat 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ".\\scripts\\start-rbp-booking.ps1"'
+                }
             }
         }
 
@@ -28,7 +30,7 @@ pipeline {
 
     post {
         always {
-            powershell '.\\scripts\\stop-rbp-booking.ps1'
+            bat 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ".\\scripts\\stop-rbp-booking.ps1"'
 
             junit testResults: 'target/surefire-reports/*.xml,target/failsafe-reports/*.xml',
                   allowEmptyResults: true
