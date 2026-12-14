@@ -89,6 +89,7 @@ Write-Host "Started local booking API process PID $($process.Id). Waiting for he
 
 try {
     $deadline = (Get-Date).AddSeconds(90)
+    $apiReady = $false
     while ((Get-Date) -lt $deadline) {
         $process.Refresh()
         if ($process.HasExited) {
@@ -101,7 +102,8 @@ try {
                 $dbPortReady = Test-NetConnection -ComputerName '127.0.0.1' -Port 9090 -InformationLevel Quiet
                 if ($dbPortReady) {
                     Write-Host "Restful Booker API and H2 TCP server are ready at $apiBaseUrl."
-                    exit 0
+                    $apiReady = $true
+                    break
                 }
             }
         } catch {
@@ -112,7 +114,9 @@ try {
         Start-Sleep -Seconds 2
     }
 
-    throw "Restful Booker did not expose a healthy API and H2 TCP server within 90 seconds. Check '$stderrLog' and '$stdoutLog'."
+    if (-not $apiReady) {
+        throw "Restful Booker did not expose a healthy API and H2 TCP server within 90 seconds. Check '$stderrLog' and '$stdoutLog'."
+    }
 } catch {
     $process.Refresh()
     if (-not $process.HasExited) {

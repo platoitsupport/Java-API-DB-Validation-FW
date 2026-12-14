@@ -5,7 +5,7 @@ $pidFile = Join-Path $projectRoot '.cache\rbp-booking.pid'
 
 if (-not (Test-Path $pidFile)) {
     Write-Host 'No managed Restful Booker process is running.'
-    exit 0
+    return
 }
 
 $processId = [int](Get-Content $pidFile -Raw)
