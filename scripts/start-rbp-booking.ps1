@@ -20,20 +20,52 @@ if (Test-Path $pidFile) {
     Remove-Item -LiteralPath $pidFile
 }
 
+$needsClone = -not (Test-Path $rbpRoot)
 if (Test-Path $rbpRoot) {
-    $actualCommit = (& git -C $rbpRoot rev-parse HEAD).Trim()
-    if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
+    $actualCommit = (& git -C $rbpRoot rev-parse HEAD 2>$null).Trim()
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host 'Removing an incomplete Restful Booker cache from an interrupted clone.'
+        Remove-Item -LiteralPath $rbpRoot -Recurse -Force
+        $needsClone = $true
+    } elseif ($actualCommit -ne $expectedCommit) {
         throw "The cached Restful Booker checkout is not the expected pinned revision. Remove only '$rbpRoot' and rerun this script."
     }
-} else {
-    & git clone --quiet --branch 2.2 --depth 1 https://github.com/mwinteringham/restful-booker-platform.git $rbpRoot
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Failed to clone the pinned Restful Booker Platform 2.2 source.'
+}
+
+if ($needsClone) {
+    $cloneRoot = Join-Path $cacheRoot "restful-booker-platform-clone-$([guid]::NewGuid().ToString('N'))"
+    $cloneSucceeded = $false
+
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        Write-Host "Cloning the pinned Restful Booker source (attempt $attempt of 3)..."
+        & git -c http.version=HTTP/1.1 -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 `
+            clone --quiet --branch 2.2 --depth 1 `
+            https://github.com/mwinteringham/restful-booker-platform.git $cloneRoot
+
+        if ($LASTEXITCODE -eq 0) {
+            $actualCommit = (& git -C $cloneRoot rev-parse HEAD).Trim()
+            if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
+                Remove-Item -LiteralPath $cloneRoot -Recurse -Force -ErrorAction SilentlyContinue
+                throw "Restful Booker tag 2.2 resolved to unexpected revision '$actualCommit'. Expected '$expectedCommit'."
+            }
+
+            Move-Item -LiteralPath $cloneRoot -Destination $rbpRoot
+            $cloneSucceeded = $true
+            break
+        }
+
+        if (Test-Path $cloneRoot) {
+            Remove-Item -LiteralPath $cloneRoot -Recurse -Force
+        }
+        if ($attempt -lt 3) {
+            $delaySeconds = 5 * $attempt
+            Write-Host "Clone failed; retrying in $delaySeconds seconds."
+            Start-Sleep -Seconds $delaySeconds
+        }
     }
 
-    $actualCommit = (& git -C $rbpRoot rev-parse HEAD).Trim()
-    if ($actualCommit -ne $expectedCommit) {
-        throw "Restful Booker tag 2.2 resolved to unexpected revision '$actualCommit'. Expected '$expectedCommit'."
+    if (-not $cloneSucceeded) {
+        throw 'Failed to clone the pinned Restful Booker Platform 2.2 source after 3 attempts. Check Jenkins agent connectivity to GitHub.'
     }
 }
 
